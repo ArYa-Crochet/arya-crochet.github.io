@@ -83,6 +83,15 @@ export function Storefront({
     return products.filter((item) => item.category === activeFilter);
   }, [products, activeFilter]);
 
+  const heroProduct = useMemo(() => {
+    const withImage = products.filter((item) => Boolean(item.image && item.image.trim()));
+    if (settings.heroProductId) {
+      const selected = withImage.find((item) => item.id === settings.heroProductId);
+      if (selected) return selected;
+    }
+    return withImage[0] || null;
+  }, [products, settings.heroProductId]);
+
   const socialLinks = useMemo(() => {
     const items: Array<{
       id: string;
@@ -219,13 +228,28 @@ export function Storefront({
             </div>
 
             <div className="lg:col-span-6">
-              <div className="relative h-full min-h-[300px] sm:min-h-[380px] lg:min-h-[460px] rounded-xl overflow-hidden bg-cream-100 border border-cream-200">
-                <ProductImage
-                  src={BRAND_MEDIA.hero}
-                  alt="Tas rajut tangan ArYa Crochet dengan gulungan benang katun krem dan hijau sage di meja kayu"
-                  className="w-full h-full object-cover"
-                />
-              </div>
+              {heroProduct ? (
+                <button
+                  type="button"
+                  onClick={() => onSelectOrderProduct(heroProduct)}
+                  title={`Lihat & pesan ${heroProduct.name}`}
+                  className="group relative block w-full h-full min-h-[300px] sm:min-h-[380px] lg:min-h-[460px] rounded-xl overflow-hidden bg-cream-100 border border-cream-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-500 focus-visible:ring-offset-2 focus-visible:ring-offset-cream-50"
+                >
+                  <ProductImage
+                    src={heroProduct.image}
+                    alt={heroProduct.name}
+                    className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                  />
+                </button>
+              ) : (
+                <div className="relative h-full min-h-[300px] sm:min-h-[380px] lg:min-h-[460px] rounded-xl overflow-hidden bg-cream-100 border border-cream-200">
+                  <ProductImage
+                    src={BRAND_MEDIA.hero}
+                    alt="Tas rajut tangan ArYa Crochet dengan gulungan benang katun krem dan hijau sage di meja kayu"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              )}
             </div>
           </div>
         </section>

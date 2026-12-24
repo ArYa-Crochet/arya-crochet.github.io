@@ -23,6 +23,7 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   facebook: '',
   youtube: '',
   website: '',
+  heroProductId: '',
 };
 
 /**

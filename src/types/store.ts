@@ -21,6 +21,7 @@ export interface StoreSettings {
   facebook: string;
   youtube: string;
   website: string;
+  heroProductId: string;
 }
 
 export const DEFAULT_CATEGORIES: string[] = [

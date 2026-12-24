@@ -387,6 +387,8 @@ export function loadSettings(): StoreSettings {
       facebook: typeof parsed.facebook === 'string' ? parsed.facebook.trim() : '',
       youtube: typeof parsed.youtube === 'string' ? parsed.youtube.trim() : '',
       website: typeof parsed.website === 'string' ? parsed.website.trim() : '',
+      heroProductId:
+        typeof parsed.heroProductId === 'string' ? parsed.heroProductId.trim() : '',
     };
   } catch {
     return DEFAULT_SETTINGS;

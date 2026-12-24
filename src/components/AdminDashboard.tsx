@@ -9,10 +9,12 @@ import {
   LogOut,
   Pencil,
   Plus,
+  Star,
   Tag,
   Trash2,
   X,
 } from 'lucide-react';
+import { BRAND_MEDIA } from '../data/defaults';
 import { Product, StoreSettings } from '../types/store';
 import {
   formatRupiah,
@@ -127,8 +129,29 @@ export function AdminDashboard({
     message: string;
   } | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const [heroFeedback, setHeroFeedback] = useState<string | null>(null);
 
   const readyStockCount = products.filter((p) => p.stock > 0).length;
+  const productsWithPhoto = products.filter((p) => Boolean(p.image && p.image.trim()));
+  const activeHeroProduct =
+    (settings.heroProductId
+      ? productsWithPhoto.find((p) => p.id === settings.heroProductId)
+      : undefined) ||
+    productsWithPhoto[0] ||
+    null;
+
+  const handleSelectHeroProduct = (productId: string, label: string) => {
+    const result = onSaveSettings({
+      ...settings,
+      heroProductId: productId,
+    });
+    if (result.ok) {
+      setHeroFeedback(label);
+      window.setTimeout(() => {
+        setHeroFeedback((prev) => (prev === label ? null : prev));
+      }, 3000);
+    }
+  };
 
   const showTemporaryNotice = (type: 'success' | 'error', message: string) => {
     setProductNotice({ type, message });
@@ -165,6 +188,7 @@ export function AdminDashboard({
       facebook: facebookInput.trim(),
       youtube: youtubeInput.trim(),
       website: websiteInput.trim(),
+      heroProductId: settings.heroProductId,
     });
 
     if (result.ok) {
@@ -846,6 +870,114 @@ export function AdminDashboard({
           )}
         </section>
 
+        {/* Gambar Utama (Hero Beranda) */}
+        <section className="bg-white border border-cream-200 rounded-xl p-5 sm:p-6">
+          <div className="pb-4 border-b border-cream-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-semibold text-ink-900">
+                Gambar Utama (Hero Beranda)
+              </h2>
+              <p className="text-sm text-ink-500 mt-0.5">
+                Pilih foto dari katalog produk untuk ditampilkan di bagian paling atas halaman utama.
+              </p>
+            </div>
+            {settings.heroProductId && productsWithPhoto.length > 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  handleSelectHeroProduct(
+                    '',
+                    'Mode otomatis aktif: menampilkan foto produk terbaru.'
+                  )
+                }
+                className="self-start sm:self-auto px-3 py-1.5 text-xs font-medium text-ink-700 bg-cream-100 hover:bg-cream-200 rounded-md transition-colors cursor-pointer whitespace-nowrap"
+              >
+                Gunakan Otomatis (Terbaru)
+              </button>
+            )}
+          </div>
+
+          <div className="mt-5 grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+            {/* Pratinjau aktif */}
+            <div className="md:col-span-4 space-y-2">
+              <div className="aspect-[4/3] w-full rounded-lg overflow-hidden bg-cream-100 border border-cream-200">
+                <ProductImage
+                  src={activeHeroProduct ? activeHeroProduct.image : BRAND_MEDIA.hero}
+                  alt={activeHeroProduct ? activeHeroProduct.name : 'Foto default ArYa Crochet'}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+              <p className="text-xs text-ink-500">
+                {activeHeroProduct ? (
+                  <>
+                    Aktif:{' '}
+                    <span className="font-medium text-ink-900">
+                      {activeHeroProduct.name}
+                    </span>
+                    {!settings.heroProductId && ' (otomatis)'}
+                  </>
+                ) : (
+                  'Menampilkan foto bawaan sementara katalog belum memiliki foto produk.'
+                )}
+              </p>
+            </div>
+
+            {/* Daftar pilihan dari katalog */}
+            <div className="md:col-span-8">
+              {productsWithPhoto.length === 0 ? (
+                <div className="p-5 rounded-lg border border-cream-200 bg-cream-50/70 text-sm text-ink-500">
+                  Belum ada produk dengan foto di katalog. Tambahkan produk beserta fotonya terlebih dahulu, lalu pilih di sini untuk dijadikan gambar utama.
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                  {productsWithPhoto.map((product) => {
+                    const isSelected = activeHeroProduct?.id === product.id;
+                    return (
+                      <button
+                        key={product.id}
+                        type="button"
+                        onClick={() =>
+                          handleSelectHeroProduct(
+                            product.id,
+                            `Gambar utama diganti ke "${product.name}".`
+                          )
+                        }
+                        className={`group text-left rounded-lg overflow-hidden border transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage-500 ${
+                          isSelected
+                            ? 'border-sage-600 ring-2 ring-sage-600/20 bg-sage-50/40'
+                            : 'border-cream-200 hover:border-cream-300 bg-white'
+                        }`}
+                      >
+                        <div className="aspect-[4/3] w-full overflow-hidden bg-cream-100">
+                          <ProductImage
+                            src={product.image}
+                            alt={product.name}
+                            className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
+                          />
+                        </div>
+                        <div className="p-2 flex items-center justify-between gap-1.5">
+                          <span className="text-xs font-medium text-ink-900 truncate">
+                            {product.name}
+                          </span>
+                          {isSelected && (
+                            <Check className="w-3.5 h-3.5 text-sage-600 shrink-0" />
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {heroFeedback && (
+                <p role="status" className="mt-3 text-xs font-medium text-sage-700">
+                  {heroFeedback}
+                </p>
+              )}
+            </div>
+          </div>
+        </section>
+
         {/* Product Notice */}
         {productNotice && (
           <div
@@ -968,6 +1100,37 @@ export function AdminDashboard({
                             </div>
                           ) : (
                             <div className="inline-flex items-center gap-1">
+                              {product.image && product.image.trim() && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleSelectHeroProduct(
+                                      product.id,
+                                      `Gambar utama diganti ke "${product.name}".`
+                                    )
+                                  }
+                                  title={
+                                    activeHeroProduct?.id === product.id
+                                      ? 'Gambar utama aktif'
+                                      : 'Jadikan gambar utama'
+                                  }
+                                  aria-label={`Jadikan ${product.name} sebagai gambar utama`}
+                                  className={`inline-flex items-center justify-center w-9 h-9 rounded-md transition-colors cursor-pointer ${
+                                    activeHeroProduct?.id === product.id
+                                      ? 'text-terracotta-600 bg-terracotta-50'
+                                      : 'text-ink-400 hover:text-terracotta-600 hover:bg-cream-100'
+                                  }`}
+                                >
+                                  <Star
+                                    className="w-4 h-4"
+                                    fill={
+                                      activeHeroProduct?.id === product.id
+                                        ? 'currentColor'
+                                        : 'none'
+                                    }
+                                  />
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => openEditForm(product)}

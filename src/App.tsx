@@ -139,6 +139,11 @@ export default function App() {
     const result = await deleteStoreProduct(id, products);
     if (result.ok) {
       setProducts(result.products);
+      if (settings.heroProductId === id) {
+        const nextSettings = { ...settings, heroProductId: '' };
+        saveSettings(nextSettings);
+        setSettings(nextSettings);
+      }
     }
     return { ok: result.ok, error: result.error };
   };
