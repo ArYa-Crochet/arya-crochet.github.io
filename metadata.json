@@ -1,0 +1,6 @@
+{
+  "name": "ArYa Crochet",
+  "description": "Rajutan tangan lokal asal Sukabumi: tas rajut estetik, custom gift, starter kit pemula, dan workshop bareng STRLNGS Coffee.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
