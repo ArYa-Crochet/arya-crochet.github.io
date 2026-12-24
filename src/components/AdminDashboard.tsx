@@ -9,16 +9,11 @@ import {
   LogOut,
   Pencil,
   Plus,
-  RotateCcw,
+  Tag,
   Trash2,
   X,
 } from 'lucide-react';
-import {
-  CATEGORY_OPTIONS,
-  Product,
-  ProductCategory,
-  StoreSettings,
-} from '../types/store';
+import { Product, StoreSettings } from '../types/store';
 import {
   formatRupiah,
   getProductStockLabel,
@@ -30,6 +25,7 @@ import { ProductImage } from './ProductImage';
 
 interface AdminDashboardProps {
   products: Product[];
+  categories: string[];
   settings: StoreSettings;
   onCreateProduct: (
     input: Omit<Product, 'id' | 'updatedAt' | 'store_slug'>
@@ -39,10 +35,11 @@ interface AdminDashboardProps {
     input: Omit<Product, 'id' | 'updatedAt' | 'store_slug'>
   ) => Promise<{ ok: boolean; error?: string }>;
   onDeleteProduct: (id: string) => Promise<{ ok: boolean; error?: string }>;
+  onAddCategory: (name: string) => { ok: boolean; error?: string };
+  onDeleteCategory: (name: string) => void;
   onSaveSettings: (nextSettings: StoreSettings) => { ok: boolean; error?: string };
   adminPin: string;
   onSaveAdminPin: (nextPin: string) => { ok: boolean; error?: string };
-  onResetDefaults: () => void;
   onBackToStore: () => void;
   onLogout: () => void;
 }
@@ -50,7 +47,7 @@ interface AdminDashboardProps {
 interface ProductFormState {
   id: string | null;
   name: string;
-  category: ProductCategory;
+  category: string;
   price: string;
   stock: string;
   status: string;
@@ -58,36 +55,39 @@ interface ProductFormState {
   image: string;
 }
 
-const EMPTY_FORM: ProductFormState = {
-  id: null,
-  name: '',
-  category: ProductCategory.TAS,
-  price: '',
-  stock: '0',
-  status: 'Ready Stock',
-  description: '',
-  image: '',
-};
-
-const STATUS_PRESETS = ['Ready Stock', 'PO 2-3 hari', 'PO 3-5 hari', 'PO 7 hari'];
+const STATUS_PRESETS = ['Ready Stock', 'PO 3-5 hari', 'PO 7 hari', 'PO 14 hari'];
 
 export function AdminDashboard({
   products,
+  categories,
   settings,
   onCreateProduct,
   onUpdateProduct,
   onDeleteProduct,
+  onAddCategory,
+  onDeleteCategory,
   onSaveSettings,
   adminPin,
   onSaveAdminPin,
-  onResetDefaults,
   onBackToStore,
   onLogout,
 }: AdminDashboardProps) {
   // Quick store settings state
   const [poSlotsInput, setPoSlotsInput] = useState(String(settings.poSlots));
-  const [waInput, setWaInput] = useState(settings.whatsappNumber);
+  const [poNoteInput, setPoNoteInput] = useState(settings.poNote || '');
+  const [waInput, setWaInput] = useState(settings.whatsappNumber || '');
+  const [instagramInput, setInstagramInput] = useState(settings.instagram || '');
+  const [facebookInput, setFacebookInput] = useState(settings.facebook || '');
+  const [youtubeInput, setYoutubeInput] = useState(settings.youtube || '');
+  const [websiteInput, setWebsiteInput] = useState(settings.website || '');
   const [settingsFeedback, setSettingsFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
+
+  // Category manager state
+  const [newCategoryInput, setNewCategoryInput] = useState('');
+  const [categoryFeedback, setCategoryFeedback] = useState<{
     type: 'success' | 'error';
     message: string;
   } | null>(null);
@@ -103,8 +103,20 @@ export function AdminDashboard({
   } | null>(null);
 
   // Product form modal state
+  const buildEmptyForm = (): ProductFormState => ({
+    id: null,
+    name: '',
+    category: categories[0] || '',
+    price: '',
+    stock: '0',
+    status: 'Pre-Order',
+    description: '',
+    image: '',
+  });
+
   const [isFormOpen, setIsFormOpen] = useState(false);
-  const [form, setForm] = useState<ProductFormState>(EMPTY_FORM);
+  const [form, setForm] = useState<ProductFormState>(buildEmptyForm);
+  const [isCustomCategoryMode, setIsCustomCategoryMode] = useState(false);
   const [formError, setFormError] = useState('');
   const [isUploading, setIsUploading] = useState(false);
   const [isSavingProduct, setIsSavingProduct] = useState(false);
@@ -115,7 +127,6 @@ export function AdminDashboard({
     message: string;
   } | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
-  const [confirmReset, setConfirmReset] = useState(false);
 
   const readyStockCount = products.filter((p) => p.stock > 0).length;
 
@@ -137,18 +148,23 @@ export function AdminDashboard({
       return;
     }
 
-    const sanitizedWa = sanitizeWhatsappNumber(waInput);
-    if (!sanitizedWa || sanitizedWa.length < 9) {
+    const sanitizedWa = waInput.trim() ? sanitizeWhatsappNumber(waInput) : '';
+    if (sanitizedWa && sanitizedWa.length < 9) {
       setSettingsFeedback({
         type: 'error',
-        message: 'Masukkan nomor WhatsApp yang valid (contoh: 6281234567890).',
+        message: 'Nomor WhatsApp kurang lengkap (contoh: 6281234567890) atau kosongkan dulu.',
       });
       return;
     }
 
     const result = onSaveSettings({
       poSlots: parsedSlots,
+      poNote: poNoteInput.trim(),
       whatsappNumber: sanitizedWa,
+      instagram: instagramInput.trim(),
+      facebook: facebookInput.trim(),
+      youtube: youtubeInput.trim(),
+      website: websiteInput.trim(),
     });
 
     if (result.ok) {
@@ -156,13 +172,40 @@ export function AdminDashboard({
       setPoSlotsInput(String(parsedSlots));
       setSettingsFeedback({
         type: 'success',
-        message: 'Pengaturan toko berhasil disimpan.',
+        message: 'Pengaturan toko dan media sosial berhasil disimpan.',
       });
       window.setTimeout(() => setSettingsFeedback(null), 3000);
     } else {
       setSettingsFeedback({
         type: 'error',
         message: result.error || 'Gagal menyimpan pengaturan.',
+      });
+    }
+  };
+
+  const handleAddCategorySubmit = (e: FormEvent) => {
+    e.preventDefault();
+    const trimmed = newCategoryInput.trim();
+    if (!trimmed) {
+      setCategoryFeedback({
+        type: 'error',
+        message: 'Masukkan nama kategori terlebih dahulu.',
+      });
+      return;
+    }
+
+    const result = onAddCategory(trimmed);
+    if (result.ok) {
+      setNewCategoryInput('');
+      setCategoryFeedback({
+        type: 'success',
+        message: `Kategori "${trimmed}" berhasil ditambahkan.`,
+      });
+      window.setTimeout(() => setCategoryFeedback(null), 3000);
+    } else {
+      setCategoryFeedback({
+        type: 'error',
+        message: result.error || 'Gagal menambahkan kategori.',
       });
     }
   };
@@ -218,12 +261,14 @@ export function AdminDashboard({
   };
 
   const openAddForm = () => {
-    setForm(EMPTY_FORM);
+    setForm(buildEmptyForm());
+    setIsCustomCategoryMode(categories.length === 0);
     setFormError('');
     setIsFormOpen(true);
   };
 
   const openEditForm = (product: Product) => {
+    const existsInList = categories.includes(product.category);
     setForm({
       id: product.id,
       name: product.name,
@@ -234,13 +279,15 @@ export function AdminDashboard({
       description: product.description,
       image: product.image,
     });
+    setIsCustomCategoryMode(!existsInList);
     setFormError('');
     setIsFormOpen(true);
   };
 
   const closeForm = () => {
     setIsFormOpen(false);
-    setForm(EMPTY_FORM);
+    setForm(buildEmptyForm());
+    setIsCustomCategoryMode(false);
     setFormError('');
   };
 
@@ -269,14 +316,19 @@ export function AdminDashboard({
   const handleProductSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const trimmedName = form.name.trim();
+    const trimmedCategory = form.category.trim();
     const numericPrice = parseInt(form.price.replace(/\D/g, ''), 10);
     const parsedStock = parseInt(form.stock, 10);
     const numericStock = Number.isNaN(parsedStock) ? 0 : Math.max(0, parsedStock);
-    const trimmedStatus = form.status.trim() || 'Ready Stock';
+    const trimmedStatus = form.status.trim() || 'Pre-Order';
     const trimmedDesc = form.description.trim();
 
     if (!trimmedName) {
       setFormError('Nama produk wajib diisi.');
+      return;
+    }
+    if (!trimmedCategory) {
+      setFormError('Kategori produk wajib dipilih atau diisi.');
       return;
     }
     if (Number.isNaN(numericPrice) || numericPrice <= 0) {
@@ -288,12 +340,17 @@ export function AdminDashboard({
       return;
     }
 
+    // Automatically save new custom category so it appears in filter tabs
+    if (!categories.some((cat) => cat.toLowerCase() === trimmedCategory.toLowerCase())) {
+      onAddCategory(trimmedCategory);
+    }
+
     setIsSavingProduct(true);
     setFormError('');
 
     const payload = {
       name: trimmedName,
-      category: form.category,
+      category: trimmedCategory,
       price: numericPrice,
       stock: numericStock,
       status: trimmedStatus,
@@ -380,7 +437,7 @@ export function AdminDashboard({
               Kelola Toko &amp; Katalog
             </h1>
             <p className="text-sm text-ink-500 mt-1">
-              Semua perubahan langsung tersimpan di browser dan tampil di halaman utama toko.
+              Semua perubahan langsung tersimpan dan tampil di halaman utama toko.
             </p>
           </div>
           <button
@@ -405,7 +462,7 @@ export function AdminDashboard({
             </p>
           </div>
           <div className="bg-white border border-cream-200 rounded-xl p-5">
-            <p className="text-xs text-ink-500">Status Ready Stock</p>
+            <p className="text-xs text-ink-500">Ready Stock</p>
             <p className="mt-1.5 text-2xl font-semibold text-sage-600 tabular-nums">
               {readyStockCount}
             </p>
@@ -425,72 +482,235 @@ export function AdminDashboard({
               Pengaturan Toko Cepat
             </h2>
             <p className="text-sm text-ink-500 mt-0.5">
-              Perbarui ketersediaan slot pre-order dan nomor WhatsApp tujuan pesanan.
+              Atur slot dan catatan PO manual, nomor WhatsApp tujuan, serta tautan media sosial toko.
             </p>
           </div>
 
-          <form
-            onSubmit={handleSettingsSubmit}
-            className="mt-5 grid grid-cols-1 md:grid-cols-12 gap-4 items-end"
-          >
-            <div className="md:col-span-4">
-              <label
-                htmlFor="po-slots-input"
-                className="block text-sm font-medium text-ink-900 mb-1.5"
-              >
-                Slot PO Minggu Ini
-              </label>
-              <input
-                id="po-slots-input"
-                type="number"
-                min="0"
-                max="99"
-                value={poSlotsInput}
-                onChange={(e) => setPoSlotsInput(e.target.value)}
-                className="w-full px-3.5 py-2.5 bg-cream-50/60 border border-cream-300 rounded-md text-sm text-ink-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-terracotta-500/30 focus:border-terracotta-500"
-              />
+          <form onSubmit={handleSettingsSubmit} className="mt-5 space-y-5">
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+              <div className="md:col-span-3">
+                <label
+                  htmlFor="po-slots-input"
+                  className="block text-sm font-medium text-ink-900 mb-1.5"
+                >
+                  Slot PO Minggu Ini
+                </label>
+                <input
+                  id="po-slots-input"
+                  type="number"
+                  min="0"
+                  max="999"
+                  value={poSlotsInput}
+                  onChange={(e) => setPoSlotsInput(e.target.value)}
+                  className="w-full px-3.5 py-2.5 bg-cream-50/60 border border-cream-300 rounded-md text-sm text-ink-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-terracotta-500/30 focus:border-terracotta-500"
+                />
+              </div>
+
+              <div className="md:col-span-5">
+                <label
+                  htmlFor="po-note-input"
+                  className="block text-sm font-medium text-ink-900 mb-1.5"
+                >
+                  Catatan / Estimasi PO Manual
+                </label>
+                <input
+                  id="po-note-input"
+                  type="text"
+                  value={poNoteInput}
+                  onChange={(e) => setPoNoteInput(e.target.value)}
+                  placeholder="Contoh: Estimasi PO 13 hari karena sedang antrean"
+                  className="w-full px-3.5 py-2.5 bg-cream-50/60 border border-cream-300 rounded-md text-sm text-ink-900 placeholder:text-ink-400 focus:outline-none focus:ring-2 focus:ring-terracotta-500/30 focus:border-terracotta-500"
+                />
+              </div>
+
+              <div className="md:col-span-4">
+                <label
+                  htmlFor="wa-number-input"
+                  className="block text-sm font-medium text-ink-900 mb-1.5"
+                >
+                  WhatsApp Tujuan (format 628xxx)
+                </label>
+                <input
+                  id="wa-number-input"
+                  type="tel"
+                  inputMode="numeric"
+                  value={waInput}
+                  onChange={(e) => setWaInput(e.target.value)}
+                  placeholder="6281234567890"
+                  className="w-full px-3.5 py-2.5 bg-cream-50/60 border border-cream-300 rounded-md text-sm text-ink-900 tabular-nums placeholder:text-ink-400 focus:outline-none focus:ring-2 focus:ring-terracotta-500/30 focus:border-terracotta-500"
+                />
+              </div>
             </div>
 
-            <div className="md:col-span-5">
-              <label
-                htmlFor="wa-number-input"
-                className="block text-sm font-medium text-ink-900 mb-1.5"
-              >
-                Nomor WhatsApp Tujuan (format 628xxx)
-              </label>
-              <input
-                id="wa-number-input"
-                type="tel"
-                inputMode="numeric"
-                value={waInput}
-                onChange={(e) => setWaInput(e.target.value)}
-                placeholder="6281234567890"
-                className="w-full px-3.5 py-2.5 bg-cream-50/60 border border-cream-300 rounded-md text-sm text-ink-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-terracotta-500/30 focus:border-terracotta-500"
-              />
+            <div className="pt-4 border-t border-cream-200">
+              <p className="text-xs font-medium text-ink-500 mb-3">
+                Media Sosial &amp; Tautan Terkait (opsional — hanya yang diisi yang tampil di footer)
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div>
+                  <label
+                    htmlFor="social-ig"
+                    className="block text-sm font-medium text-ink-900 mb-1.5"
+                  >
+                    Instagram
+                  </label>
+                  <input
+                    id="social-ig"
+                    type="text"
+                    value={instagramInput}
+                    onChange={(e) => setInstagramInput(e.target.value)}
+                    placeholder="@aryacrochet.sukabumi"
+                    className="w-full px-3.5 py-2.5 bg-cream-50/60 border border-cream-300 rounded-md text-sm text-ink-900 placeholder:text-ink-400 focus:outline-none focus:ring-2 focus:ring-terracotta-500/30 focus:border-terracotta-500"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="social-fb"
+                    className="block text-sm font-medium text-ink-900 mb-1.5"
+                  >
+                    Facebook
+                  </label>
+                  <input
+                    id="social-fb"
+                    type="text"
+                    value={facebookInput}
+                    onChange={(e) => setFacebookInput(e.target.value)}
+                    placeholder="Nama halaman atau URL"
+                    className="w-full px-3.5 py-2.5 bg-cream-50/60 border border-cream-300 rounded-md text-sm text-ink-900 placeholder:text-ink-400 focus:outline-none focus:ring-2 focus:ring-terracotta-500/30 focus:border-terracotta-500"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="social-yt"
+                    className="block text-sm font-medium text-ink-900 mb-1.5"
+                  >
+                    YouTube
+                  </label>
+                  <input
+                    id="social-yt"
+                    type="text"
+                    value={youtubeInput}
+                    onChange={(e) => setYoutubeInput(e.target.value)}
+                    placeholder="@channel atau URL"
+                    className="w-full px-3.5 py-2.5 bg-cream-50/60 border border-cream-300 rounded-md text-sm text-ink-900 placeholder:text-ink-400 focus:outline-none focus:ring-2 focus:ring-terracotta-500/30 focus:border-terracotta-500"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="social-web"
+                    className="block text-sm font-medium text-ink-900 mb-1.5"
+                  >
+                    Website / Blog
+                  </label>
+                  <input
+                    id="social-web"
+                    type="text"
+                    value={websiteInput}
+                    onChange={(e) => setWebsiteInput(e.target.value)}
+                    placeholder="https://blogkamu.com"
+                    className="w-full px-3.5 py-2.5 bg-cream-50/60 border border-cream-300 rounded-md text-sm text-ink-900 placeholder:text-ink-400 focus:outline-none focus:ring-2 focus:ring-terracotta-500/30 focus:border-terracotta-500"
+                  />
+                </div>
+              </div>
             </div>
 
-            <div className="md:col-span-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                {settingsFeedback && (
+                  <p
+                    role="status"
+                    className={`text-xs font-medium ${
+                      settingsFeedback.type === 'success'
+                        ? 'text-sage-700'
+                        : 'text-red-700'
+                    }`}
+                  >
+                    {settingsFeedback.message}
+                  </p>
+                )}
+              </div>
               <button
                 type="submit"
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-cream-50 bg-sage-600 hover:bg-sage-700 rounded-md transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-medium text-cream-50 bg-sage-600 hover:bg-sage-700 rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Check className="w-4 h-4" />
                 <span>Simpan Pengaturan</span>
               </button>
             </div>
           </form>
+        </section>
 
-          {settingsFeedback && (
+        {/* Kelola Kategori */}
+        <section className="bg-white border border-cream-200 rounded-xl p-5 sm:p-6">
+          <div className="pb-4 border-b border-cream-200">
+            <h2 className="text-base font-semibold text-ink-900">
+              Kelola Kategori Produk
+            </h2>
+            <p className="text-sm text-ink-500 mt-0.5">
+              Tambahkan kategori baru sesuai koleksi ArYa Crochet. Kategori otomatis tampil sebagai tab filter di halaman utama.
+            </p>
+          </div>
+
+          <form
+            onSubmit={handleAddCategorySubmit}
+            className="mt-4 flex flex-col sm:flex-row gap-3"
+          >
+            <input
+              type="text"
+              value={newCategoryInput}
+              onChange={(e) => {
+                setNewCategoryInput(e.target.value);
+                if (categoryFeedback) setCategoryFeedback(null);
+              }}
+              placeholder="Contoh: Boneka Amigurumi, Bucket Hat, Taplak Meja"
+              className="flex-1 px-3.5 py-2.5 bg-cream-50/60 border border-cream-300 rounded-md text-sm text-ink-900 placeholder:text-ink-400 focus:outline-none focus:ring-2 focus:ring-terracotta-500/30 focus:border-terracotta-500"
+            />
+            <button
+              type="submit"
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-medium text-cream-50 bg-terracotta-600 hover:bg-terracotta-700 rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Tag className="w-4 h-4" />
+              <span>Tambah Kategori</span>
+            </button>
+          </form>
+
+          {categoryFeedback && (
             <p
               role="status"
-              className={`mt-3 text-xs font-medium ${
-                settingsFeedback.type === 'success'
-                  ? 'text-sage-700'
-                  : 'text-red-700'
+              className={`mt-2.5 text-xs font-medium ${
+                categoryFeedback.type === 'success' ? 'text-sage-700' : 'text-red-700'
               }`}
             >
-              {settingsFeedback.message}
+              {categoryFeedback.message}
             </p>
+          )}
+
+          {categories.length === 0 ? (
+            <p className="mt-4 text-xs text-ink-500">
+              Belum ada kategori tersimpan. Tambahkan kategori pertama di atas atau langsung saat mengisi form produk.
+            </p>
+          ) : (
+            <div className="mt-4 flex flex-wrap gap-2">
+              {categories.map((cat) => (
+                <span
+                  key={cat}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-ink-900 bg-cream-100 border border-cream-200 rounded-md"
+                >
+                  <span>{cat}</span>
+                  <button
+                    type="button"
+                    onClick={() => onDeleteCategory(cat)}
+                    aria-label={`Hapus kategori ${cat}`}
+                    className="text-ink-400 hover:text-red-700 transition-colors cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </span>
+              ))}
+            </div>
           )}
         </section>
 
@@ -508,12 +728,21 @@ export function AdminDashboard({
             <button
               type="button"
               onClick={() => setShowPins((prev) => !prev)}
+              aria-pressed={showPins}
               aria-label={showPins ? 'Sembunyikan angka PIN' : 'Tampilkan angka PIN'}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-ink-700 bg-cream-100 hover:bg-cream-200 rounded-md transition-colors cursor-pointer shrink-0"
             >
               {showPins ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
               <span>{showPins ? 'Sembunyikan' : 'Lihat'}</span>
             </button>
+          </div>
+
+          {/* Active PIN display */}
+          <div className="mt-4 flex items-center justify-between gap-4 px-3.5 py-2.5 bg-cream-50 border border-cream-200 rounded-md">
+            <span className="text-xs font-medium text-ink-500">PIN Aktif Saat Ini</span>
+            <span className="font-mono text-sm font-semibold tracking-[0.25em] text-ink-900 tabular-nums select-all">
+              {showPins ? adminPin : '••••••'}
+            </span>
           </div>
 
           <form
@@ -528,10 +757,11 @@ export function AdminDashboard({
                 PIN Saat Ini
               </label>
               <input
+                key={showPins ? 'cur-text' : 'cur-pass'}
                 id="current-pin-input"
                 type={showPins ? 'text' : 'password'}
                 inputMode="numeric"
-                autoComplete="off"
+                autoComplete="new-password"
                 maxLength={6}
                 value={currentPinInput}
                 onChange={(e) => {
@@ -551,10 +781,11 @@ export function AdminDashboard({
                 PIN Baru (6 digit)
               </label>
               <input
+                key={showPins ? 'new-text' : 'new-pass'}
                 id="new-pin-input"
                 type={showPins ? 'text' : 'password'}
                 inputMode="numeric"
-                autoComplete="off"
+                autoComplete="new-password"
                 maxLength={6}
                 value={newPinInput}
                 onChange={(e) => {
@@ -574,10 +805,11 @@ export function AdminDashboard({
                 Konfirmasi PIN Baru
               </label>
               <input
+                key={showPins ? 'cfm-text' : 'cfm-pass'}
                 id="confirm-pin-input"
                 type={showPins ? 'text' : 'password'}
                 inputMode="numeric"
-                autoComplete="off"
+                autoComplete="new-password"
                 maxLength={6}
                 value={confirmPinInput}
                 onChange={(e) => {
@@ -636,51 +868,16 @@ export function AdminDashboard({
                 Daftar Produk ({products.length})
               </h2>
               <p className="text-xs text-ink-500 mt-0.5">
-                Klik Edit untuk memperbarui foto, harga, status PO, atau deskripsi.
+                Klik Edit untuk memperbarui foto, kategori, stok, harga, status PO, atau deskripsi.
               </p>
             </div>
-
-            {!confirmReset ? (
-              <button
-                type="button"
-                onClick={() => setConfirmReset(true)}
-                className="self-start sm:self-auto inline-flex items-center gap-1.5 text-xs text-ink-500 hover:text-ink-900 transition-colors cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Pulihkan data awal</span>
-              </button>
-            ) : (
-              <div className="flex items-center gap-2 text-xs">
-                <span className="text-ink-700">Reset semua produk &amp; pengaturan?</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onResetDefaults();
-                    setConfirmReset(false);
-                    setPoSlotsInput('5');
-                    setWaInput('6281234567890');
-                    showTemporaryNotice('success', 'Data awal berhasil dipulihkan.');
-                  }}
-                  className="px-2.5 py-1 bg-terracotta-600 text-cream-50 rounded font-medium hover:bg-terracotta-700 cursor-pointer"
-                >
-                  Ya, Reset
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmReset(false)}
-                  className="px-2.5 py-1 text-ink-500 hover:text-ink-900 cursor-pointer"
-                >
-                  Batal
-                </button>
-              </div>
-            )}
           </div>
 
           {products.length === 0 ? (
             <div className="px-6 py-14 text-center">
               <p className="text-base font-medium text-ink-900">Katalog masih kosong</p>
               <p className="text-sm text-ink-500 mt-1">
-                Tambahkan produk pertamamu agar langsung muncul di halaman utama toko.
+                Tambahkan produk asli ArYa Crochet agar langsung tampil di halaman utama toko.
               </p>
               <button
                 type="button"
@@ -877,7 +1074,7 @@ export function AdminDashboard({
                       )}
                     </div>
                     <p className="text-xs text-ink-500">
-                      Foto otomatis dikompresi ke format Base64 agar ringan disimpan di browser.
+                      Foto otomatis dikompresi ke format Base64 agar ringan disimpan.
                     </p>
                   </div>
                 </div>
@@ -902,34 +1099,70 @@ export function AdminDashboard({
                 />
               </div>
 
-              {/* Kategori + Harga + Stok */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div>
+              {/* Kategori (pilih atau buat baru) */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
                   <label
                     htmlFor="prod-category"
-                    className="block text-sm font-medium text-ink-900 mb-1.5"
+                    className="block text-sm font-medium text-ink-900"
                   >
                     Kategori
                   </label>
+                  {categories.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsCustomCategoryMode((prev) => {
+                          const next = !prev;
+                          setForm((f) => ({
+                            ...f,
+                            category: next ? '' : categories[0] || '',
+                          }));
+                          return next;
+                        });
+                      }}
+                      className="text-xs font-medium text-terracotta-700 hover:underline cursor-pointer"
+                    >
+                      {isCustomCategoryMode ? 'Pilih dari daftar' : '+ Buat kategori baru'}
+                    </button>
+                  )}
+                </div>
+
+                {isCustomCategoryMode || categories.length === 0 ? (
+                  <input
+                    id="prod-category"
+                    type="text"
+                    required
+                    value={form.category}
+                    onChange={(e) =>
+                      setForm((prev) => ({ ...prev, category: e.target.value }))
+                    }
+                    placeholder="Ketik nama kategori baru, misal: Boneka Amigurumi"
+                    className="w-full px-3.5 py-2.5 bg-white border border-cream-300 rounded-md text-sm text-ink-900 placeholder:text-ink-400 focus:outline-none focus:ring-2 focus:ring-terracotta-500/30 focus:border-terracotta-500"
+                  />
+                ) : (
                   <select
                     id="prod-category"
                     value={form.category}
                     onChange={(e) =>
                       setForm((prev) => ({
                         ...prev,
-                        category: e.target.value as ProductCategory,
+                        category: e.target.value,
                       }))
                     }
                     className="w-full px-3.5 py-2.5 bg-white border border-cream-300 rounded-md text-sm text-ink-900 focus:outline-none focus:ring-2 focus:ring-terracotta-500/30 focus:border-terracotta-500"
                   >
-                    {CATEGORY_OPTIONS.map((cat) => (
+                    {categories.map((cat) => (
                       <option key={cat} value={cat}>
                         {cat}
                       </option>
                     ))}
                   </select>
-                </div>
+                )}
+              </div>
 
+              {/* Harga + Stok */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label
                     htmlFor="prod-price"
@@ -972,27 +1205,30 @@ export function AdminDashboard({
                     className="w-full px-3.5 py-2.5 bg-white border border-cream-300 rounded-md text-sm text-ink-900 tabular-nums placeholder:text-ink-400 focus:outline-none focus:ring-2 focus:ring-terracotta-500/30 focus:border-terracotta-500"
                   />
                   <p className="text-xs text-ink-500 mt-1">
-                    0 = tampilkan status PO
+                    0 = tampilkan status PO di bawah
                   </p>
                 </div>
               </div>
 
-              {/* Status / Estimasi */}
+              {/* Status / Estimasi PO (isian manual bebas) */}
               <div className="space-y-2">
                 <label
                   htmlFor="prod-status"
                   className="block text-sm font-medium text-ink-900"
                 >
-                  Status / Estimasi (saat stok 0)
+                  Status / Estimasi PO (isian manual saat stok 0)
                 </label>
                 <input
                   id="prod-status"
                   type="text"
                   value={form.status}
                   onChange={(e) => setForm((prev) => ({ ...prev, status: e.target.value }))}
-                  placeholder="Pre-Order 3-5 hari"
+                  placeholder="Contoh: PO 13 hari karena sedang antrean"
                   className="w-full px-3.5 py-2.5 bg-white border border-cream-300 rounded-md text-sm text-ink-900 placeholder:text-ink-400 focus:outline-none focus:ring-2 focus:ring-terracotta-500/30 focus:border-terracotta-500"
                 />
+                <p className="text-xs text-ink-500">
+                  Bisa ketik bebas sesuai kondisi antrean, atau pilih cepat di bawah:
+                </p>
                 <div className="flex flex-wrap gap-1.5">
                   {STATUS_PRESETS.map((preset) => (
                     <button

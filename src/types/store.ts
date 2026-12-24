@@ -1,16 +1,10 @@
-export enum ProductCategory {
-  TAS = 'Tas & Aksesoris',
-  STARTER_KIT = 'Starter Kit Rajut',
-  CUSTOM_GIFT = 'Custom Gift',
-}
-
-export type FilterTab = 'Semua' | ProductCategory;
+export type FilterTab = string;
 
 export interface Product {
   id: string;
   store_slug?: string;
   name: string;
-  category: ProductCategory;
+  category: string;
   price: number;
   stock: number;
   status: string;
@@ -21,14 +15,16 @@ export interface Product {
 
 export interface StoreSettings {
   poSlots: number;
+  poNote: string;
   whatsappNumber: string;
-  poNote?: string;
+  instagram: string;
+  facebook: string;
+  youtube: string;
+  website: string;
 }
 
-export const CATEGORY_OPTIONS: ProductCategory[] = [
-  ProductCategory.TAS,
-  ProductCategory.STARTER_KIT,
-  ProductCategory.CUSTOM_GIFT,
+export const DEFAULT_CATEGORIES: string[] = [
+  'Tas & Aksesoris',
+  'Starter Kit Rajut',
+  'Custom Gift',
 ];
-
-export const FILTER_TABS: FilterTab[] = ['Semua', ...CATEGORY_OPTIONS];

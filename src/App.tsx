@@ -3,22 +3,22 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AdminDashboard } from './components/AdminDashboard';
 import { AdminPinModal } from './components/AdminPinModal';
 import { OrderModal } from './components/OrderModal';
 import { Storefront } from './components/Storefront';
-import { DEFAULT_PRODUCTS, DEFAULT_SETTINGS } from './data/defaults';
 import { FilterTab, Product, StoreSettings } from './types/store';
 import {
   createStoreProduct,
   deleteStoreProduct,
   fetchStoreProducts,
   loadAdminPin,
+  loadCategories,
   loadProducts,
   loadSettings,
   saveAdminPin,
-  saveProducts,
+  saveCategories,
   saveSettings,
   subscribeStoreProducts,
   updateStoreProduct,
@@ -51,6 +51,7 @@ function clearAdminUrlTrigger(): void {
 
 export default function App() {
   const [products, setProducts] = useState<Product[]>(() => loadProducts());
+  const [categories, setCategories] = useState<string[]>(() => loadCategories());
   const [settings, setSettings] = useState<StoreSettings>(() => loadSettings());
   const [adminPin, setAdminPin] = useState<string>(() => loadAdminPin());
   const [activeFilter, setActiveFilter] = useState<FilterTab>('Semua');
@@ -58,6 +59,22 @@ export default function App() {
   const [isPinModalOpen, setIsPinModalOpen] = useState(false);
   const [isAdminView, setIsAdminView] = useState(false);
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState(false);
+
+  // Merge admin-managed categories with any category synced from Supabase products
+  const allCategories = useMemo(() => {
+    const merged: string[] = [];
+    const seen = new Set<string>();
+    for (const cat of [...categories, ...products.map((p) => p.category)]) {
+      const trimmed = cat.trim();
+      if (!trimmed) continue;
+      const key = trimmed.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        merged.push(trimmed);
+      }
+    }
+    return merged;
+  }, [categories, products]);
 
   const syncProducts = useCallback(async () => {
     const result = await fetchStoreProducts();
@@ -126,6 +143,31 @@ export default function App() {
     return { ok: result.ok, error: result.error };
   };
 
+  const handleAddCategory = (name: string) => {
+    const trimmed = name.trim();
+    if (!trimmed) {
+      return { ok: false, error: 'Nama kategori tidak boleh kosong.' };
+    }
+    if (categories.some((cat) => cat.toLowerCase() === trimmed.toLowerCase())) {
+      return { ok: false, error: `Kategori "${trimmed}" sudah ada.` };
+    }
+    const next = [...categories, trimmed];
+    const saved = saveCategories(next);
+    if (saved.ok) {
+      setCategories(next);
+    }
+    return saved;
+  };
+
+  const handleDeleteCategory = (name: string) => {
+    const next = categories.filter((cat) => cat !== name);
+    saveCategories(next);
+    setCategories(next);
+    if (activeFilter === name) {
+      setActiveFilter('Semua');
+    }
+  };
+
   const handleSaveSettings = (nextSettings: StoreSettings) => {
     const result = saveSettings(nextSettings);
     if (result.ok) {
@@ -140,13 +182,6 @@ export default function App() {
       setAdminPin(nextPin.trim());
     }
     return result;
-  };
-
-  const handleResetDefaults = () => {
-    saveProducts(DEFAULT_PRODUCTS);
-    saveSettings(DEFAULT_SETTINGS);
-    setProducts(DEFAULT_PRODUCTS);
-    setSettings(DEFAULT_SETTINGS);
   };
 
   const handleClosePinModal = () => {
@@ -178,14 +213,16 @@ export default function App() {
     return (
       <AdminDashboard
         products={products}
+        categories={allCategories}
         settings={settings}
         onCreateProduct={handleCreateProduct}
         onUpdateProduct={handleUpdateProduct}
         onDeleteProduct={handleDeleteProduct}
+        onAddCategory={handleAddCategory}
+        onDeleteCategory={handleDeleteCategory}
         onSaveSettings={handleSaveSettings}
         adminPin={adminPin}
         onSaveAdminPin={handleSaveAdminPin}
-        onResetDefaults={handleResetDefaults}
         onBackToStore={handleBackToStore}
         onLogout={handleLogout}
       />
@@ -196,6 +233,7 @@ export default function App() {
     <>
       <Storefront
         products={products}
+        categories={allCategories}
         settings={settings}
         activeFilter={activeFilter}
         onFilterChange={setActiveFilter}

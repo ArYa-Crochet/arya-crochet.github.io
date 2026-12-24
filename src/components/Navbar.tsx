@@ -1,23 +1,25 @@
 import { useState } from 'react';
 import { Menu, X } from 'lucide-react';
-import { FilterTab, ProductCategory } from '../types/store';
+import { FilterTab } from '../types/store';
 
 interface NavbarProps {
+  categories: string[];
   customWaUrl: string;
   onNavigateCatalog: (filter?: FilterTab) => void;
 }
 
-export function Navbar({ customWaUrl, onNavigateCatalog }: NavbarProps) {
+export function Navbar({ categories, customWaUrl, onNavigateCatalog }: NavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const navCategories = categories.slice(0, 3);
 
   const handleLinkClick = (filter?: FilterTab) => {
     setMobileOpen(false);
     onNavigateCatalog(filter);
   };
 
-  const handleScrollWorkshop = () => {
+  const handleScrollContact = () => {
     setMobileOpen(false);
-    const el = document.getElementById('workshop');
+    const el = document.getElementById('kontak');
     if (el) {
       el.scrollIntoView({ behavior: 'smooth' });
     }
@@ -51,39 +53,38 @@ export function Navbar({ customWaUrl, onNavigateCatalog }: NavbarProps) {
           >
             Katalog
           </button>
-          <button
-            type="button"
-            onClick={() => handleLinkClick(ProductCategory.STARTER_KIT)}
-            className="hover:text-ink-900 hover:underline underline-offset-4 decoration-terracotta-500/70 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            Starter Kit
-          </button>
-          <button
-            type="button"
-            onClick={() => handleLinkClick(ProductCategory.CUSTOM_GIFT)}
-            className="hover:text-ink-900 hover:underline underline-offset-4 decoration-terracotta-500/70 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            Custom Gift
-          </button>
-          <button
-            type="button"
-            onClick={handleScrollWorkshop}
-            className="hover:text-ink-900 hover:underline underline-offset-4 decoration-terracotta-500/70 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            Workshop
-          </button>
+          {navCategories.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => handleLinkClick(cat)}
+              className="hover:text-ink-900 hover:underline underline-offset-4 decoration-terracotta-500/70 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {cat}
+            </button>
+          ))}
         </nav>
 
         {/* Zone 3: Single primary action (plus mobile menu button) */}
         <div className="flex items-center gap-3 shrink-0">
-          <a
-            href={customWaUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hidden sm:inline-flex items-center justify-center px-4 py-2 text-sm font-medium text-cream-50 bg-terracotta-600 hover:bg-terracotta-700 rounded-md transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-500 focus-visible:ring-offset-2 focus-visible:ring-offset-cream-50"
-          >
-            Pesan Custom
-          </a>
+          {customWaUrl ? (
+            <a
+              href={customWaUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hidden sm:inline-flex items-center justify-center px-4 py-2 text-sm font-medium text-cream-50 bg-terracotta-600 hover:bg-terracotta-700 rounded-md transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-500 focus-visible:ring-offset-2 focus-visible:ring-offset-cream-50"
+            >
+              Pesan Custom
+            </a>
+          ) : (
+            <button
+              type="button"
+              onClick={handleScrollContact}
+              className="hidden sm:inline-flex items-center justify-center px-4 py-2 text-sm font-medium text-cream-50 bg-terracotta-600 hover:bg-terracotta-700 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Hubungi Kami
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
@@ -109,37 +110,36 @@ export function Navbar({ customWaUrl, onNavigateCatalog }: NavbarProps) {
           >
             Katalog
           </button>
-          <button
-            type="button"
-            onClick={() => handleLinkClick(ProductCategory.STARTER_KIT)}
-            className="w-full text-left px-3 py-2.5 text-base font-medium text-ink-900 hover:bg-cream-100 rounded-md transition-colors cursor-pointer"
-          >
-            Starter Kit
-          </button>
-          <button
-            type="button"
-            onClick={() => handleLinkClick(ProductCategory.CUSTOM_GIFT)}
-            className="w-full text-left px-3 py-2.5 text-base font-medium text-ink-900 hover:bg-cream-100 rounded-md transition-colors cursor-pointer"
-          >
-            Custom Gift
-          </button>
-          <button
-            type="button"
-            onClick={handleScrollWorkshop}
-            className="w-full text-left px-3 py-2.5 text-base font-medium text-ink-900 hover:bg-cream-100 rounded-md transition-colors cursor-pointer"
-          >
-            Workshop
-          </button>
-          <div className="pt-3 mt-2 border-t border-cream-200 flex flex-col gap-2">
-            <a
-              href={customWaUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => setMobileOpen(false)}
-              className="inline-flex items-center justify-center px-4 py-3 text-sm font-medium text-cream-50 bg-terracotta-600 hover:bg-terracotta-700 rounded-md transition-colors"
+          {categories.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => handleLinkClick(cat)}
+              className="w-full text-left px-3 py-2.5 text-base font-medium text-ink-900 hover:bg-cream-100 rounded-md transition-colors cursor-pointer"
             >
-              Pesan Custom via WA
-            </a>
+              {cat}
+            </button>
+          ))}
+          <div className="pt-3 mt-2 border-t border-cream-200 flex flex-col gap-2">
+            {customWaUrl ? (
+              <a
+                href={customWaUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setMobileOpen(false)}
+                className="inline-flex items-center justify-center px-4 py-3 text-sm font-medium text-cream-50 bg-terracotta-600 hover:bg-terracotta-700 rounded-md transition-colors"
+              >
+                Pesan Custom via WA
+              </a>
+            ) : (
+              <button
+                type="button"
+                onClick={handleScrollContact}
+                className="inline-flex items-center justify-center px-4 py-3 text-sm font-medium text-cream-50 bg-terracotta-600 hover:bg-terracotta-700 rounded-md transition-colors cursor-pointer"
+              >
+                Hubungi Kami
+              </button>
+            )}
           </div>
         </nav>
       )}

@@ -167,24 +167,44 @@ export function OrderModal({ product, whatsappNumber, onClose }: OrderModalProps
         </div>
 
         {/* Footer Actions */}
-        <div className="px-5 py-4 bg-cream-100 border-t border-cream-200 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2.5 text-sm font-medium text-ink-700 hover:text-ink-900 hover:bg-cream-200/70 rounded-md transition-colors cursor-pointer"
-          >
-            Batal
-          </button>
-          <a
-            href={waUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={onClose}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-medium text-cream-50 bg-terracotta-600 hover:bg-terracotta-700 rounded-md transition-colors whitespace-nowrap"
-          >
-            <MessageCircle className="w-4 h-4" />
-            <span>Kirim Pesan via WhatsApp</span>
-          </a>
+        <div className="px-5 py-4 bg-cream-100 border-t border-cream-200 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5">
+          {!waUrl ? (
+            <p className="text-xs text-terracotta-700 font-medium">
+              Nomor WhatsApp toko belum diatur di Dashboard Admin.
+            </p>
+          ) : (
+            <span className="hidden sm:inline" />
+          )}
+          <div className="flex flex-col-reverse sm:flex-row sm:items-center gap-2.5">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2.5 text-sm font-medium text-ink-700 hover:text-ink-900 hover:bg-cream-200/70 rounded-md transition-colors cursor-pointer"
+            >
+              Batal
+            </button>
+            {waUrl ? (
+              <a
+                href={waUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={onClose}
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-medium text-cream-50 bg-terracotta-600 hover:bg-terracotta-700 rounded-md transition-colors whitespace-nowrap"
+              >
+                <MessageCircle className="w-4 h-4" />
+                <span>Kirim Pesan via WhatsApp</span>
+              </a>
+            ) : (
+              <button
+                type="button"
+                disabled
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-medium text-cream-50 bg-ink-400 rounded-md opacity-60 cursor-not-allowed whitespace-nowrap"
+              >
+                <MessageCircle className="w-4 h-4" />
+                <span>Kirim Pesan via WhatsApp</span>
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

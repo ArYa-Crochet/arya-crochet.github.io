@@ -1,9 +1,10 @@
 import { ADMIN_PIN, DEFAULT_PRODUCTS, DEFAULT_SETTINGS } from '../data/defaults';
 import { STORE_SLUG, isSupabaseConfigured, supabase } from '../lib/supabase';
-import { Product, ProductCategory, StoreSettings } from '../types/store';
+import { DEFAULT_CATEGORIES, Product, StoreSettings } from '../types/store';
 
-const PRODUCTS_STORAGE_KEY = 'arya_crochet_products_v1';
+const PRODUCTS_STORAGE_KEY = 'arya_crochet_products_v2';
 const SETTINGS_STORAGE_KEY = 'arya_crochet_settings_v1';
+const CATEGORIES_STORAGE_KEY = 'arya_crochet_categories_v1';
 const ADMIN_PIN_STORAGE_KEY = 'arya_crochet_admin_pin_v1';
 
 interface SupabaseProductRow {
@@ -19,10 +20,9 @@ interface SupabaseProductRow {
   updated_at?: string | null;
 }
 
-function normalizeCategory(raw: string): ProductCategory {
-  if (raw === ProductCategory.STARTER_KIT) return ProductCategory.STARTER_KIT;
-  if (raw === ProductCategory.CUSTOM_GIFT) return ProductCategory.CUSTOM_GIFT;
-  return ProductCategory.TAS;
+function normalizeCategory(raw: string): string {
+  const trimmed = raw.trim();
+  return trimmed || 'Umum';
 }
 
 function normalizeStock(raw: unknown): number {
@@ -39,7 +39,7 @@ function mapRowToProduct(row: SupabaseProductRow): Product {
     category: normalizeCategory(String(row.category || '')),
     price: Number(row.price) || 0,
     stock: normalizeStock(row.stock),
-    status: row.status ? String(row.status) : 'Ready Stock',
+    status: row.status ? String(row.status) : 'Pre-Order',
     description: row.description ? String(row.description) : '',
     image: row.image_url ? String(row.image_url) : '',
     updatedAt: row.updated_at ? String(row.updated_at) : new Date().toISOString(),
@@ -54,6 +54,7 @@ export function loadProducts(): Product[] {
     if (!Array.isArray(parsed)) return DEFAULT_PRODUCTS;
     return parsed.map((item) => ({
       ...item,
+      category: normalizeCategory(String(item.category || '')),
       store_slug: item.store_slug || STORE_SLUG,
       stock: normalizeStock(item.stock),
     }));
@@ -72,6 +73,37 @@ export function saveProducts(products: Product[]): { ok: boolean; error?: string
       error:
         'Penyimpanan browser penuh. Coba gunakan ukuran foto yang lebih kecil atau hapus produk yang tidak terpakai.',
     };
+  }
+}
+
+export function loadCategories(): string[] {
+  try {
+    const raw = window.localStorage.getItem(CATEGORIES_STORAGE_KEY);
+    if (!raw) return DEFAULT_CATEGORIES;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return DEFAULT_CATEGORIES;
+    const unique = Array.from(
+      new Set(
+        parsed
+          .map((item) => (typeof item === 'string' ? item.trim() : ''))
+          .filter(Boolean)
+      )
+    );
+    return unique;
+  } catch {
+    return DEFAULT_CATEGORIES;
+  }
+}
+
+export function saveCategories(categories: string[]): { ok: boolean; error?: string } {
+  try {
+    const unique = Array.from(
+      new Set(categories.map((item) => item.trim()).filter(Boolean))
+    );
+    window.localStorage.setItem(CATEGORIES_STORAGE_KEY, JSON.stringify(unique));
+    return { ok: true };
+  } catch {
+    return { ok: false, error: 'Gagal menyimpan daftar kategori di browser.' };
   }
 }
 
@@ -171,7 +203,7 @@ export async function createStoreProduct(
     const payload = {
       store_slug: STORE_SLUG,
       name: input.name,
-      category: input.category,
+      category: normalizeCategory(input.category),
       price: input.price,
       stock: normalizedStock,
       status: input.status,
@@ -219,6 +251,7 @@ export async function updateStoreProduct(
         ? {
             ...item,
             ...input,
+            category: normalizeCategory(input.category),
             store_slug: STORE_SLUG,
             stock: normalizedStock,
             updatedAt: now,
@@ -235,7 +268,7 @@ export async function updateStoreProduct(
     const payload = {
       store_slug: STORE_SLUG,
       name: input.name,
-      category: input.category,
+      category: normalizeCategory(input.category),
       price: input.price,
       stock: normalizedStock,
       status: input.status,
@@ -345,10 +378,15 @@ export function loadSettings(): StoreSettings {
         typeof parsed.poSlots === 'number' && Number.isFinite(parsed.poSlots)
           ? Math.max(0, Math.floor(parsed.poSlots))
           : DEFAULT_SETTINGS.poSlots,
+      poNote: typeof parsed.poNote === 'string' ? parsed.poNote.trim() : '',
       whatsappNumber:
         typeof parsed.whatsappNumber === 'string' && parsed.whatsappNumber.trim()
           ? sanitizeWhatsappNumber(parsed.whatsappNumber)
-          : DEFAULT_SETTINGS.whatsappNumber,
+          : '',
+      instagram: typeof parsed.instagram === 'string' ? parsed.instagram.trim() : '',
+      facebook: typeof parsed.facebook === 'string' ? parsed.facebook.trim() : '',
+      youtube: typeof parsed.youtube === 'string' ? parsed.youtube.trim() : '',
+      website: typeof parsed.website === 'string' ? parsed.website.trim() : '',
     };
   } catch {
     return DEFAULT_SETTINGS;
@@ -402,6 +440,30 @@ export function sanitizeWhatsappNumber(input: string): string {
   return digits;
 }
 
+export function normalizeSocialUrl(
+  platform: 'instagram' | 'facebook' | 'youtube' | 'website',
+  raw: string
+): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  if (/^https?:\/\//i.test(trimmed)) {
+    return trimmed;
+  }
+  if (platform === 'instagram') {
+    const handle = trimmed.replace(/^@+/, '').replace(/^(www\.)?instagram\.com\//i, '');
+    return `https://instagram.com/${handle}`;
+  }
+  if (platform === 'facebook') {
+    const handle = trimmed.replace(/^@+/, '').replace(/^(www\.)?facebook\.com\//i, '');
+    return `https://facebook.com/${handle}`;
+  }
+  if (platform === 'youtube') {
+    const cleaned = trimmed.replace(/^(www\.)?youtube\.com\//i, '');
+    return `https://youtube.com/${cleaned.startsWith('@') ? cleaned : `@${cleaned}`}`;
+  }
+  return `https://${trimmed}`;
+}
+
 export function formatRupiahNumber(amount: number): string {
   return new Intl.NumberFormat('id-ID').format(Math.max(0, Math.round(amount)));
 }
@@ -443,13 +505,15 @@ export function buildProductWaUrl(
   colorChoice = '',
   purposeChoice = ''
 ): string {
-  const phone = sanitizeWhatsappNumber(whatsappNumber) || DEFAULT_SETTINGS.whatsappNumber;
+  const phone = sanitizeWhatsappNumber(whatsappNumber);
+  if (!phone) return '';
   const text = buildProductOrderMessage(product, colorChoice, purposeChoice);
   return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
 }
 
 export function buildCustomWaUrl(whatsappNumber: string, topic?: string): string {
-  const phone = sanitizeWhatsappNumber(whatsappNumber) || DEFAULT_SETTINGS.whatsappNumber;
+  const phone = sanitizeWhatsappNumber(whatsappNumber);
+  if (!phone) return '';
   const message =
     topic ||
     'Halo ArYa Crochet! Saya mau tanya dan pesan rajutan custom. Bisa dibantu info model, pilihan warna, dan estimasi pengerjaannya?';
