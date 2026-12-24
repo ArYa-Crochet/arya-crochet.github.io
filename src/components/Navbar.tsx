@@ -28,7 +28,7 @@ export function Navbar({ categories, customWaUrl, onNavigateCatalog }: NavbarPro
   return (
     <header className="sticky top-0 z-40 bg-cream-50/95 backdrop-blur-sm border-b border-cream-200">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
-        {/* Zone 1: Single-element brand wordmark */}
+        {/* Zone 1: Brand logo */}
         <a
           href="#beranda"
           onClick={(e) => {
@@ -36,9 +36,17 @@ export function Navbar({ categories, customWaUrl, onNavigateCatalog }: NavbarPro
             setMobileOpen(false);
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
-          className="font-display text-xl sm:text-[22px] font-medium tracking-tight text-ink-900 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-500 rounded-sm"
+          aria-label="ArYa Crochet Beranda"
+          className="flex items-center gap-2 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-500 rounded-sm"
         >
-          ArYa Crochet
+          <img
+            src="/assets/aistudio/arya_crochet_logo_869ff4cb.jpeg"
+            alt=""
+            className="h-11 sm:h-12 w-auto object-contain mix-blend-multiply"
+          />
+          <span className="font-display text-xl sm:text-[22px] font-medium tracking-tight text-ink-900 whitespace-nowrap shrink-0">
+            ArYa Crochet
+          </span>
         </a>
 
         {/* Zone 2: Clean single-line navigation links */}

@@ -419,7 +419,12 @@ export function AdminDashboard({
       {/* Top Bar */}
       <header className="sticky top-0 z-30 bg-cream-50/95 backdrop-blur-sm border-b border-cream-200">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <img
+              src="/assets/aistudio/arya_crochet_logo_869ff4cb.jpeg"
+              alt=""
+              className="h-10 sm:h-11 w-auto object-contain mix-blend-multiply shrink-0"
+            />
             <span className="font-display text-xl font-medium text-ink-900 whitespace-nowrap shrink-0">
               ArYa Crochet
             </span>
