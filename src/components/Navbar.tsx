@@ -19,9 +19,6 @@ export function Navbar({
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
 
-  const inlineCategories = categories.slice(0, 4);
-  const hasOverflowCategories = categories.length > 4;
-
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (
@@ -159,34 +156,6 @@ export function Navbar({
               </div>
             )}
           </div>
-
-          {inlineCategories.map((cat) => {
-            const isActive = activeFilter === cat;
-            return (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => handleLinkClick(cat)}
-                className={`transition-colors whitespace-nowrap shrink-0 cursor-pointer underline-offset-4 decoration-terracotta-500/80 ${
-                  isActive
-                    ? 'text-terracotta-700 font-semibold underline'
-                    : 'hover:text-ink-900 hover:underline'
-                }`}
-              >
-                {cat}
-              </button>
-            );
-          })}
-
-          {hasOverflowCategories && (
-            <button
-              type="button"
-              onClick={() => setDropdownOpen((prev) => !prev)}
-              className="text-xs font-medium px-2 py-1 rounded-full bg-cream-100 text-ink-700 hover:bg-cream-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              +{categories.length - inlineCategories.length} Lainnya
-            </button>
-          )}
         </nav>
 
         {/* Zone 3: Single primary action (plus mobile menu button) */}
