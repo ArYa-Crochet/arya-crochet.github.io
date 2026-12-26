@@ -1,24 +1,58 @@
-import { useState } from 'react';
-import { Menu, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ChevronDown, Menu, X } from 'lucide-react';
 import { FilterTab } from '../types/store';
 
 interface NavbarProps {
   categories: string[];
+  activeFilter: FilterTab;
   customWaUrl: string;
   onNavigateCatalog: (filter?: FilterTab) => void;
 }
 
-export function Navbar({ categories, customWaUrl, onNavigateCatalog }: NavbarProps) {
+export function Navbar({
+  categories,
+  activeFilter,
+  customWaUrl,
+  onNavigateCatalog,
+}: NavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const navCategories = categories.slice(0, 3);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement | null>(null);
+
+  const inlineCategories = categories.slice(0, 4);
+  const hasOverflowCategories = categories.length > 4;
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(event.target as Node)
+      ) {
+        setDropdownOpen(false);
+      }
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, []);
 
   const handleLinkClick = (filter?: FilterTab) => {
     setMobileOpen(false);
+    setDropdownOpen(false);
     onNavigateCatalog(filter);
   };
 
   const handleScrollContact = () => {
     setMobileOpen(false);
+    setDropdownOpen(false);
     const el = document.getElementById('kontak');
     if (el) {
       el.scrollIntoView({ behavior: 'smooth' });
@@ -27,13 +61,14 @@ export function Navbar({ categories, customWaUrl, onNavigateCatalog }: NavbarPro
 
   return (
     <header className="sticky top-0 z-40 bg-cream-50/95 backdrop-blur-sm border-b border-cream-200">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-6">
         {/* Zone 1: Brand logo */}
         <a
           href="#beranda"
           onClick={(e) => {
             e.preventDefault();
             setMobileOpen(false);
+            setDropdownOpen(false);
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
           aria-label="ArYa Crochet Beranda"
@@ -49,28 +84,109 @@ export function Navbar({ categories, customWaUrl, onNavigateCatalog }: NavbarPro
           </span>
         </a>
 
-        {/* Zone 2: Clean single-line navigation links */}
+        {/* Zone 2: Navigation links + Katalog Dropdown */}
         <nav
           aria-label="Navigasi utama"
-          className="hidden md:flex items-center gap-7 text-sm font-medium text-ink-700"
+          className="hidden md:flex items-center gap-5 lg:gap-6 text-sm font-medium text-ink-700"
         >
-          <button
-            type="button"
-            onClick={() => handleLinkClick('Semua')}
-            className="hover:text-ink-900 hover:underline underline-offset-4 decoration-terracotta-500/70 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            Katalog
-          </button>
-          {navCategories.map((cat) => (
+          <div ref={dropdownRef} className="relative">
             <button
-              key={cat}
               type="button"
-              onClick={() => handleLinkClick(cat)}
-              className="hover:text-ink-900 hover:underline underline-offset-4 decoration-terracotta-500/70 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              onClick={() => setDropdownOpen((prev) => !prev)}
+              aria-expanded={dropdownOpen}
+              aria-haspopup="menu"
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta-500 ${
+                dropdownOpen || activeFilter === 'Semua'
+                  ? 'text-ink-900 bg-cream-100'
+                  : 'hover:text-ink-900 hover:bg-cream-100/70'
+              }`}
             >
-              {cat}
+              <span>Katalog</span>
+              <ChevronDown
+                className={`w-4 h-4 text-ink-500 transition-transform duration-150 ${
+                  dropdownOpen ? 'rotate-180' : ''
+                }`}
+              />
             </button>
-          ))}
+
+            {dropdownOpen && (
+              <div
+                role="menu"
+                aria-label="Kategori Katalog"
+                className="absolute left-0 mt-2 w-60 rounded-xl bg-cream-50 border border-cream-200 shadow-lg py-1.5 z-50"
+              >
+                <button
+                  role="menuitem"
+                  type="button"
+                  onClick={() => handleLinkClick('Semua')}
+                  className={`w-full text-left px-4 py-2 text-sm transition-colors flex items-center justify-between cursor-pointer ${
+                    activeFilter === 'Semua'
+                      ? 'bg-terracotta-50 text-terracotta-700 font-semibold'
+                      : 'text-ink-800 hover:bg-cream-100'
+                  }`}
+                >
+                  <span>Semua Kategori</span>
+                  {activeFilter === 'Semua' && (
+                    <span className="w-1.5 h-1.5 rounded-full bg-terracotta-600" />
+                  )}
+                </button>
+                {categories.length > 0 && (
+                  <div className="my-1 border-t border-cream-200" />
+                )}
+                <div className="max-h-72 overflow-y-auto">
+                  {categories.map((cat) => {
+                    const isActive = activeFilter === cat;
+                    return (
+                      <button
+                        key={cat}
+                        role="menuitem"
+                        type="button"
+                        onClick={() => handleLinkClick(cat)}
+                        className={`w-full text-left px-4 py-2 text-sm transition-colors flex items-center justify-between cursor-pointer ${
+                          isActive
+                            ? 'bg-terracotta-50 text-terracotta-700 font-semibold'
+                            : 'text-ink-800 hover:bg-cream-100'
+                        }`}
+                      >
+                        <span className="truncate">{cat}</span>
+                        {isActive && (
+                          <span className="w-1.5 h-1.5 rounded-full bg-terracotta-600 shrink-0 ml-2" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {inlineCategories.map((cat) => {
+            const isActive = activeFilter === cat;
+            return (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => handleLinkClick(cat)}
+                className={`transition-colors whitespace-nowrap shrink-0 cursor-pointer underline-offset-4 decoration-terracotta-500/80 ${
+                  isActive
+                    ? 'text-terracotta-700 font-semibold underline'
+                    : 'hover:text-ink-900 hover:underline'
+                }`}
+              >
+                {cat}
+              </button>
+            );
+          })}
+
+          {hasOverflowCategories && (
+            <button
+              type="button"
+              onClick={() => setDropdownOpen((prev) => !prev)}
+              className="text-xs font-medium px-2 py-1 rounded-full bg-cream-100 text-ink-700 hover:bg-cream-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              +{categories.length - inlineCategories.length} Lainnya
+            </button>
+          )}
         </nav>
 
         {/* Zone 3: Single primary action (plus mobile menu button) */}
@@ -109,21 +225,29 @@ export function Navbar({ categories, customWaUrl, onNavigateCatalog }: NavbarPro
       {mobileOpen && (
         <nav
           aria-label="Navigasi seluler"
-          className="md:hidden border-t border-cream-200 bg-cream-50 px-4 py-4 space-y-1"
+          className="md:hidden border-t border-cream-200 bg-cream-50 px-4 py-4 space-y-1 max-h-[80vh] overflow-y-auto"
         >
           <button
             type="button"
             onClick={() => handleLinkClick('Semua')}
-            className="w-full text-left px-3 py-2.5 text-base font-medium text-ink-900 hover:bg-cream-100 rounded-md transition-colors cursor-pointer"
+            className={`w-full text-left px-3 py-2.5 text-base font-medium rounded-md transition-colors cursor-pointer ${
+              activeFilter === 'Semua'
+                ? 'bg-terracotta-50 text-terracotta-700'
+                : 'text-ink-900 hover:bg-cream-100'
+            }`}
           >
-            Katalog
+            Semua Katalog
           </button>
           {categories.map((cat) => (
             <button
               key={cat}
               type="button"
               onClick={() => handleLinkClick(cat)}
-              className="w-full text-left px-3 py-2.5 text-base font-medium text-ink-900 hover:bg-cream-100 rounded-md transition-colors cursor-pointer"
+              className={`w-full text-left px-3 py-2.5 text-base font-medium rounded-md transition-colors cursor-pointer ${
+                activeFilter === cat
+                  ? 'bg-terracotta-50 text-terracotta-700'
+                  : 'text-ink-900 hover:bg-cream-100'
+              }`}
             >
               {cat}
             </button>

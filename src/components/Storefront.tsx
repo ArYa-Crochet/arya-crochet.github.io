@@ -166,6 +166,7 @@ export function Storefront({
     <div id="beranda" className="min-h-screen flex flex-col bg-cream-50 text-ink-900">
       <Navbar
         categories={categories}
+        activeFilter={activeFilter}
         customWaUrl={customWaUrl}
         onNavigateCatalog={scrollToCatalog}
       />
